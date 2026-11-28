@@ -9,6 +9,10 @@ A phone-first web app for labelling Fortnite moves (peanut butter edits, quad ed
 3. Press play, then **End** when the move finishes.
 4. Open the list button (top right) to switch videos, export the CSV or back up your labels.
 
+**Viewer** (grid button, or `/#/viewer`): stats per move, every video with a status (To do, New, In dev, Done), and a player that jumps straight to each clip with Once, Loop or Play all. Paste a link there to save a video for later. A video moves to In dev when you label its first move.
+
+**Settings** (sliders button): starting speed, volume and mute, skip sizes, wheel sizes, frame rate, pause on start, play after picking a move, and reopening videos where you left off. The eye button hides the style tabs. Captions are always off.
+
 Controls have their own switchers: **Buttons**, **Wheel** (a jog wheel; inner ring 1 turn = 1 s, outer edge 1 turn = 10 s), **Timeline** (a zoomable filmstrip you drag) and **Swipe** (tap to play, slide to scrub). Speed can be set with **Chips**, a **Dial** or a **Slider**.
 
 Keyboard on desktop: Space play/pause, ←/→ one frame, Shift+←/→ ten frames, M start or end a move.

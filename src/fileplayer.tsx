@@ -48,6 +48,7 @@ export function FilePlayer({ videoId }: { videoId: string }) {
           const st = useStore.getState();
           const resume = st.settings.rememberPosition ? st.positions[videoId] ?? 0 : 0;
           usePlayback.setState({ duration: e.currentTarget.duration, ready: true, time: resume });
+          st.setDuration(videoId, e.currentTarget.duration);
           e.currentTarget.currentTime = resume;
           ctl.setRate(st.settings.defaultRate);
           ctl.applyVolume();

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Drawer } from "vaul";
-import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { AnimatePresence, motion } from "motion/react";
 import { Toaster, toast } from "sonner";
 import clsx from "clsx";
-import { Download, Eye, EyeOff, Film, Flag, Link2, ListVideo, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, Film, Flag, LayoutGrid, Link2, ListVideo, Play, Plus, Square, Trash2, X } from "lucide-react";
 import { SettingsDrawer } from "./settings";
+import { Segmented, moveColor } from "./ui";
 import { Player, ctl, usePlayback } from "./player";
 import { FilePlayer, OpenFileButton } from "./fileplayer";
 import { ButtonsPad, JogWheel, SwipePad, Timeline } from "./controls";
@@ -24,32 +24,6 @@ const SPEED_STYLES: { id: SpeedStyle; name: string }[] = [
   { id: "slider", name: "Slider" },
 ];
 
-/* colour per move, stable by name, from a small fixed set that reads on both themes */
-const HUES = [212, 28, 152, 280, 346, 48, 188, 100];
-export const moveColor = (name: string, moves: string[]) => {
-  const i = Math.max(0, moves.indexOf(name));
-  return `hsl(${HUES[i % HUES.length]} 80% 55%)`;
-};
-
-function Segmented<T extends string>({ value, onChange, items, label }: {
-  value: T; onChange: (v: T) => void; items: { id: T; name: string }[]; label: string;
-}) {
-  return (
-    <ToggleGroup.Root type="single" value={value} onValueChange={(v) => v && onChange(v as T)} aria-label={label}
-      className="grid rounded-xl bg-surface-2 p-1" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
-      {items.map((it) => (
-        <ToggleGroup.Item key={it.id} value={it.id}
-          className="relative h-10 rounded-lg text-sm font-semibold text-muted data-[state=on]:text-fg">
-          {value === it.id && (
-            <motion.span layoutId={`seg-${label}`} className="absolute inset-0 rounded-lg bg-surface shadow-sm"
-              transition={{ type: "spring", bounce: 0.15, duration: 0.35 }} />
-          )}
-          <span className="relative">{it.name}</span>
-        </ToggleGroup.Item>
-      ))}
-    </ToggleGroup.Root>
-  );
-}
 
 function LinkInput({ autoFocus }: { autoFocus?: boolean }) {
   const addVideo = useStore((s) => s.addVideo);
@@ -398,6 +372,7 @@ export default function App() {
           {showPickers ? <Eye size={19} /> : <EyeOff size={19} />}
         </button>
         <SettingsDrawer />
+        <a href="#/viewer" aria-label="Open the viewer" className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-2"><LayoutGrid size={19} /></a>
         <LibraryDrawer />
       </header>
 

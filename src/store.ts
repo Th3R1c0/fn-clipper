@@ -2,7 +2,17 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 export type Segment = { id: string; videoId: string; label: string; start: number; end: number; createdAt: number };
-export type Video = { id: string; title: string; addedAt: number; kind?: "youtube" | "file" };
+export type ViewerPrefs = { tab: Status | "all"; move: string | null; mode: "once" | "loop" | "all" };
+export type Status = "later" | "new" | "dev" | "done";
+export type Video = { id: string; title: string; addedAt: number; kind?: "youtube" | "file"; status?: Status; duration?: number };
+export const STATUSES: { id: Status; name: string }[] = [
+  { id: "later", name: "To do" },
+  { id: "new", name: "New" },
+  { id: "dev", name: "In dev" },
+  { id: "done", name: "Done" },
+];
+/** Older saves have no status: treat a video with labels as in dev, otherwise new. */
+export const statusOf = (v: Video, clips: number): Status => v.status ?? (clips ? "dev" : "new");
 export type ControlStyle = "buttons" | "wheel" | "timeline" | "swipe";
 export type SpeedStyle = "chips" | "dial" | "slider";
 export type Pending = { videoId: string; label: string | null; start: number };
@@ -39,7 +49,11 @@ type State = {
   setSettings: (patch: Partial<Settings>) => void;
   resetSettings: () => void;
   savePosition: (videoId: string, t: number) => void;
-  addVideo: (id: string, kind?: "youtube" | "file") => void;
+  addVideo: (id: string, kind?: "youtube" | "file", opts?: { status?: Status; open?: boolean }) => void;
+  setStatus: (id: string, status: Status) => void;
+  setDuration: (id: string, duration: number) => void;
+  viewer: ViewerPrefs;
+  setViewer: (patch: Partial<ViewerPrefs>) => void;
   setTitle: (id: string, title: string) => void;
   removeVideo: (id: string) => void;
   setCurrent: (id: string | null) => void;
@@ -83,11 +97,18 @@ export const useStore = create<State>()(
       setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
       resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
       savePosition: (videoId, t) => set((s) => ({ positions: { ...s.positions, [videoId]: t } })),
-      addVideo: (id, kind = "youtube") =>
+      addVideo: (id, kind = "youtube", opts = {}) =>
         set((s) => ({
-          videos: s.videos.some((v) => v.id === id) ? s.videos : [{ id, title: id, addedAt: Date.now(), kind }, ...s.videos],
-          currentVideo: id,
+          videos: s.videos.some((v) => v.id === id)
+            ? s.videos
+            : [{ id, title: id, addedAt: Date.now(), kind, status: opts.status ?? "new" }, ...s.videos],
+          currentVideo: opts.open === false ? s.currentVideo : id,
         })),
+      setDuration: (id, duration) =>
+        set((s) => ({ videos: s.videos.map((v) => (v.id === id && v.duration !== duration ? { ...v, duration } : v)) })),
+      viewer: { tab: "all", move: null, mode: "once" },
+      setViewer: (patch) => set((s) => ({ viewer: { ...s.viewer, ...patch } })),
+      setStatus: (id, status) => set((s) => ({ videos: s.videos.map((v) => (v.id === id ? { ...v, status } : v)) })),
       setTitle: (id, title) => set((s) => ({ videos: s.videos.map((v) => (v.id === id ? { ...v, title } : v)) })),
       removeVideo: (id) =>
         set((s) => ({
@@ -112,7 +133,12 @@ export const useStore = create<State>()(
         if (!p || !p.label) return null;
         const [a, b] = end >= p.start ? [p.start, end] : [end, p.start];
         const seg: Segment = { id: uid(), videoId: p.videoId, label: p.label, start: a, end: b, createdAt: Date.now() };
-        set((s) => ({ segments: [...s.segments, seg], pending: null }));
+        set((s) => ({
+          segments: [...s.segments, seg],
+          pending: null,
+          // first label on a new or to-do video moves it to in dev
+          videos: s.videos.map((v) => (v.id === p.videoId && (v.status ?? "new") !== "done" && v.status !== "dev" ? { ...v, status: "dev" } : v)),
+        }));
         return seg;
       },
       updateSegment: (id, patch) =>
@@ -135,7 +161,7 @@ export const useStore = create<State>()(
       name: "move-labeller-v1",
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } };
+        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) }, viewer: { ...current.viewer, ...(p.viewer ?? {}) } };
       },
       storage: createJSONStorage(() => safeStorage), partialize: ({ pending: _p, ...rest }) => rest },
   ),

@@ -126,6 +126,7 @@ export function Player({ videoId, startAt }: { videoId: string; startAt: number 
     ]);
     usePlayback.setState({ ready: true, duration, rates: rates?.length ? rates : usePlayback.getState().rates, time: startAt });
     if (data?.title) setTitle(videoId, data.title);
+    if (duration) useStore.getState().setDuration(videoId, duration);
     if (startAt) player.seekTo(startAt, true);
     player.pauseVideo();
   };
