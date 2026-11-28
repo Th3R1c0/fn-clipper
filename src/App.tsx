@@ -4,7 +4,8 @@ import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { AnimatePresence, motion } from "motion/react";
 import { Toaster, toast } from "sonner";
 import clsx from "clsx";
-import { Download, Film, Flag, Link2, ListVideo, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, Film, Flag, Link2, ListVideo, Play, Plus, Square, Trash2, X } from "lucide-react";
+import { SettingsDrawer } from "./settings";
 import { Player, ctl, usePlayback } from "./player";
 import { FilePlayer, OpenFileButton } from "./fileplayer";
 import { ButtonsPad, JogWheel, SwipePad, Timeline } from "./controls";
@@ -146,7 +147,7 @@ function MarkButton({ onPick }: { onPick: () => void }) {
     );
   }
   return (
-    <button disabled={!current} onClick={() => { ctl.pause(); startMark(current!, ctl.now()); onPick(); }}
+    <button disabled={!current} onClick={() => { if (useStore.getState().settings.pauseOnStart) ctl.pause(); startMark(current!, ctl.now()); onPick(); }}
       className="flex h-16 w-full items-center justify-center gap-3 rounded-2xl bg-fg text-lg font-bold text-bg active:scale-[0.98] disabled:opacity-40">
       <Flag size={20} /> Start a move here
       <span className="font-mono text-sm opacity-70 tnum">{fmt(time, fps)}</span>
@@ -160,6 +161,7 @@ function MovePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
   const [editing, setEditing] = useState(false);
   const pick = (m: string) => {
     setPendingLabel(m);
+    if (useStore.getState().settings.playAfterPick) setTimeout(ctl.play, 250);
     onOpenChange(false);
     toast(`${m} started at ${fmt(pending?.start ?? 0, fps)}`, { description: "Press play, then End when it finishes." });
   };
@@ -354,7 +356,7 @@ function useKeys(onPick: () => void) {
       else if (e.key.toLowerCase() === "m") {
         const st = useStore.getState();
         if (st.pending?.label) { ctl.pause(); st.finishMark(ctl.now()); toast.success("Saved"); }
-        else if (st.currentVideo && !st.pending) { ctl.pause(); st.startMark(st.currentVideo, ctl.now()); onPick(); }
+        else if (st.currentVideo && !st.pending) { if (st.settings.pauseOnStart) ctl.pause(); st.startMark(st.currentVideo, ctl.now()); onPick(); }
       }
     };
     window.addEventListener("keydown", h);
@@ -362,8 +364,22 @@ function useKeys(onPick: () => void) {
   }, [onPick]);
 }
 
+/** Remember where each video was, about once a second, so it reopens there. */
+function useSavePosition() {
+  useEffect(() => {
+    let last = -10;
+    return usePlayback.subscribe(({ time, ready }) => {
+      const id = useStore.getState().currentVideo;
+      if (!id || !ready || Math.abs(time - last) < 1) return;
+      last = time;
+      useStore.getState().savePosition(id, time);
+    });
+  }, []);
+}
+
 export default function App() {
-  const { currentVideo, videos, segments, moves, controlStyle, speedStyle, fps, setControlStyle, setSpeedStyle, setFps } = useStore();
+  const { currentVideo, videos, segments, moves, controlStyle, speedStyle, fps, setControlStyle, setSpeedStyle, showPickers, setShowPickers } = useStore();
+  useSavePosition();
   const [picker, setPicker] = useState(false);
   const { time, rate } = usePlayback();
   useKeys(() => setPicker(true));
@@ -377,8 +393,11 @@ export default function App() {
       <header className="flex items-center gap-2">
         <Film size={20} className="text-accent" />
         <h1 className="min-w-0 flex-1 truncate text-base font-bold">{video ? video.title : "Move Labeller"}</h1>
-        <button onClick={() => setFps(fps === 30 ? 60 : 30)} className="h-11 rounded-xl bg-surface-2 px-3 font-mono text-xs font-bold"
-          aria-label="Frames per second for frame steps">{fps}fps</button>
+        <button onClick={() => setShowPickers(!showPickers)} aria-label={showPickers ? "Hide style tabs" : "Show style tabs"}
+          aria-pressed={!showPickers} className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-2">
+          {showPickers ? <Eye size={19} /> : <EyeOff size={19} />}
+        </button>
+        <SettingsDrawer />
         <LibraryDrawer />
       </header>
 
@@ -407,7 +426,7 @@ export default function App() {
           <ProgressBar segments={segs} moves={moves} />
 
           <section className="flex flex-col gap-3">
-            <Segmented label="Controls" value={controlStyle} onChange={setControlStyle} items={CONTROL_STYLES} />
+            {showPickers && <Segmented label="Controls" value={controlStyle} onChange={setControlStyle} items={CONTROL_STYLES} />}
             <AnimatePresence mode="wait">
               <motion.div key={controlStyle} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
                 {controlStyle === "buttons" && <ButtonsPad />}
@@ -419,10 +438,12 @@ export default function App() {
           </section>
 
           <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3">
-            <div className="flex items-center gap-3">
-              <h2 className="text-sm font-bold">Speed</h2>
-              <div className="flex-1"><Segmented label="Speed control" value={speedStyle} onChange={setSpeedStyle} items={SPEED_STYLES} /></div>
-            </div>
+            {showPickers && (
+              <div className="flex items-center gap-3">
+                <h2 className="text-sm font-bold">Speed</h2>
+                <div className="flex-1"><Segmented label="Speed control" value={speedStyle} onChange={setSpeedStyle} items={SPEED_STYLES} /></div>
+              </div>
+            )}
             {speedStyle === "chips" && <SpeedChips />}
             {speedStyle === "dial" && <SpeedDial />}
             {speedStyle === "slider" && <SpeedSlider />}

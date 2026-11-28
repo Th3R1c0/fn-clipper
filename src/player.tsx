@@ -29,6 +29,7 @@ export type Driver = {
   pause: () => void;
   seekTo: (t: number) => void;
   setPlaybackRate: (r: number) => void;
+  setVolume: (volume: number, muted: boolean) => void;
 };
 let player: YouTubePlayer | null = null;
 let driver: Driver | null = null;
@@ -75,10 +76,23 @@ export const ctl = {
     usePlayback.setState({ rate: nearest });
   },
   now: () => usePlayback.getState().time,
+  applyVolume: () => {
+    const { volume, muted } = useStore.getState().settings;
+    driver?.setVolume(volume, muted);
+  },
 };
+
+/** Captions are never wanted here: switch them off, and again whenever YouTube reloads them. */
+function hideCaptions(p: YouTubePlayer) {
+  try { p.unloadModule("captions"); } catch { /* not loaded */ }
+  try { p.unloadModule("cc"); } catch { /* not loaded */ }
+  try { p.setOption("captions", "track", {}); } catch { /* not supported */ }
+}
 
 export function Player({ videoId, startAt }: { videoId: string; startAt: number }) {
   const raf = useRef(0);
+  // a link's own ?t= wins; otherwise pick up where you left off
+  const resumeAt = useRef(startAt || (useStore.getState().settings.rememberPosition ? useStore.getState().positions[videoId] ?? 0 : 0));
   const setTitle = useStore((s) => s.setTitle);
 
   useEffect(() => {
@@ -98,7 +112,15 @@ export function Player({ videoId, startAt }: { videoId: string; startAt: number 
   const onReady = async (e: YouTubeEvent) => {
     player = e.target;
     const p = player;
-    setDriver({ play: () => p.playVideo(), pause: () => p.pauseVideo(), seekTo: (t) => p.seekTo(t, true), setPlaybackRate: (r) => p.setPlaybackRate(r) });
+    setDriver({
+      play: () => p.playVideo(), pause: () => p.pauseVideo(), seekTo: (t) => p.seekTo(t, true),
+      setPlaybackRate: (r) => p.setPlaybackRate(r),
+      setVolume: (v, m) => { p.setVolume(v); if (m) p.mute(); else p.unMute(); },
+    });
+    hideCaptions(p);
+    ctl.applyVolume();
+    ctl.setRate(useStore.getState().settings.defaultRate);
+    const startAt = resumeAt.current;
     const [duration, rates, data] = await Promise.all([
       player.getDuration(), player.getAvailablePlaybackRates(), player.getVideoData(),
     ]);
@@ -110,6 +132,7 @@ export function Player({ videoId, startAt }: { videoId: string; startAt: number 
 
   const onStateChange = async (e: YouTubeEvent<number>) => {
     // 1 playing, 2 paused, 0 ended, 3 buffering
+    if (e.data === 1 || e.data === 3 || e.data === -1) hideCaptions(e.target);
     if (e.data === 1) usePlayback.setState({ playing: true });
     if (e.data === 2 || e.data === 0) {
       usePlayback.setState({ playing: false });
@@ -130,7 +153,7 @@ export function Player({ videoId, startAt }: { videoId: string; startAt: number 
         opts={{
           playerVars: {
             controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1,
-            fs: 0, iv_load_policy: 3, start: Math.floor(startAt),
+            fs: 0, iv_load_policy: 3, cc_load_policy: 0, start: Math.floor(resumeAt.current),
           },
         }}
         onReady={onReady}

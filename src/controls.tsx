@@ -21,6 +21,7 @@ function PlayButton({ className }: { className?: string }) {
 
 /* 1. Big buttons: fixed jumps, frame steps */
 export function ButtonsPad() {
+  const { smallJump: sj, bigJump: bj } = useStore((s) => s.settings);
   const Btn = ({ dt, frames, children, label }: { dt?: number; frames?: number; children: React.ReactNode; label: string }) => (
     <button className={big} aria-label={label} onClick={() => (frames ? ctl.frame(frames) : ctl.nudge(dt!))}>
       {children}
@@ -30,10 +31,10 @@ export function ButtonsPad() {
   return (
     <div className="grid gap-2">
       <div className="grid grid-cols-4 gap-2">
-        <Btn dt={-5} label="-5s"><Rewind size={20} /></Btn>
-        <Btn dt={-1} label="-1s"><ChevronsLeft size={22} /></Btn>
-        <Btn dt={1} label="+1s"><ChevronsRight size={22} /></Btn>
-        <Btn dt={5} label="+5s"><FastForward size={20} /></Btn>
+        <Btn dt={-bj} label={`-${bj}s`}><Rewind size={20} /></Btn>
+        <Btn dt={-sj} label={`-${sj}s`}><ChevronsLeft size={22} /></Btn>
+        <Btn dt={sj} label={`+${sj}s`}><ChevronsRight size={22} /></Btn>
+        <Btn dt={bj} label={`+${bj}s`}><FastForward size={20} /></Btn>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <Btn frames={-1} label="1 frame back"><StepBack size={22} /></Btn>
@@ -52,6 +53,7 @@ export function JogWheel() {
   const perTurn = useRef(1);
   const [mode, setMode] = useState<"fine" | "coarse">("fine");
   const fps = useStore((s) => s.fps);
+  const { wheelFine, wheelCoarse } = useStore((s) => s.settings);
   const negRot = useTransform(rot, (r) => -r * 0.2);
 
   const angleOf = (x: number, y: number) => {
@@ -64,7 +66,8 @@ export function JogWheel() {
     if (first) {
       const r = ref.current!.getBoundingClientRect();
       const dist = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) / (r.width / 2);
-      perTurn.current = dist > 0.78 ? 10 : 1;
+      const { wheelFine, wheelCoarse } = useStore.getState().settings;
+      perTurn.current = dist > 0.78 ? wheelCoarse : wheelFine;
       setMode(dist > 0.78 ? "coarse" : "fine");
       ctl.pause();
       last.current = a;
@@ -100,7 +103,7 @@ export function JogWheel() {
         </div>
       </div>
       <p className="text-xs text-muted">
-        Inner ring: 1 turn = 1 s ({fps} frames). Outer edge: 1 turn = 10 s.
+        Inner ring: 1 turn = {wheelFine} s ({Math.round(wheelFine * fps)} frames). Outer edge: 1 turn = {wheelCoarse} s.
         <span className="ml-1 font-medium text-fg">{mode === "fine" ? "Fine" : "Coarse"}</span>
       </p>
     </div>

@@ -6,6 +6,22 @@ export type Video = { id: string; title: string; addedAt: number; kind?: "youtub
 export type ControlStyle = "buttons" | "wheel" | "timeline" | "swipe";
 export type SpeedStyle = "chips" | "dial" | "slider";
 export type Pending = { videoId: string; label: string | null; start: number };
+export type Settings = {
+  defaultRate: number;      // speed each video starts at
+  volume: number;           // 0-100
+  muted: boolean;
+  smallJump: number;        // seconds, Buttons view
+  bigJump: number;          // seconds, Buttons view
+  wheelFine: number;        // seconds per turn, inner ring
+  wheelCoarse: number;      // seconds per turn, outer edge
+  pauseOnStart: boolean;    // pause when you press Start a move
+  playAfterPick: boolean;   // resume playing once the move is picked
+  rememberPosition: boolean;
+};
+export const DEFAULT_SETTINGS: Settings = {
+  defaultRate: 1, volume: 60, muted: false, smallJump: 1, bigJump: 5, wheelFine: 1, wheelCoarse: 10,
+  pauseOnStart: true, playAfterPick: false, rememberPosition: true,
+};
 
 type State = {
   videos: Video[];
@@ -16,6 +32,13 @@ type State = {
   speedStyle: SpeedStyle;
   fps: 30 | 60;
   pending: Pending | null;
+  showPickers: boolean;
+  settings: Settings;
+  positions: Record<string, number>;
+  setShowPickers: (v: boolean) => void;
+  setSettings: (patch: Partial<Settings>) => void;
+  resetSettings: () => void;
+  savePosition: (videoId: string, t: number) => void;
   addVideo: (id: string, kind?: "youtube" | "file") => void;
   setTitle: (id: string, title: string) => void;
   removeVideo: (id: string) => void;
@@ -53,6 +76,13 @@ export const useStore = create<State>()(
       speedStyle: "chips",
       fps: 30,
       pending: null,
+      showPickers: true,
+      settings: DEFAULT_SETTINGS,
+      positions: {},
+      setShowPickers: (showPickers) => set({ showPickers }),
+      setSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+      resetSettings: () => set({ settings: DEFAULT_SETTINGS }),
+      savePosition: (videoId, t) => set((s) => ({ positions: { ...s.positions, [videoId]: t } })),
       addVideo: (id, kind = "youtube") =>
         set((s) => ({
           videos: s.videos.some((v) => v.id === id) ? s.videos : [{ id, title: id, addedAt: Date.now(), kind }, ...s.videos],
@@ -101,7 +131,13 @@ export const useStore = create<State>()(
           };
         }),
     }),
-    { name: "move-labeller-v1", storage: createJSONStorage(() => safeStorage), partialize: ({ pending: _p, ...rest }) => rest },
+    {
+      name: "move-labeller-v1",
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<State>;
+        return { ...current, ...p, settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) } };
+      },
+      storage: createJSONStorage(() => safeStorage), partialize: ({ pending: _p, ...rest }) => rest },
   ),
 );
 

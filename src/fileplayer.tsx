@@ -21,8 +21,10 @@ export function FilePlayer({ videoId }: { videoId: string }) {
       pause: () => v.pause(),
       seekTo: (t) => { v.currentTime = t; },
       setPlaybackRate: (r) => { v.playbackRate = r; },
+      setVolume: (vol, m) => { v.volume = vol / 100; v.muted = m; },
     });
     usePlayback.setState({ rates: FILE_RATES, rate: v.playbackRate || 1 });
+    ctl.applyVolume();
     let raf = 0;
     const loop = () => {
       if (!v.paused && !isPendingSeek()) usePlayback.setState({ time: v.currentTime });
@@ -42,7 +44,14 @@ export function FilePlayer({ videoId }: { videoId: string }) {
         playsInline
         preload="auto"
         className="absolute inset-0 h-full w-full object-contain"
-        onLoadedMetadata={(e) => usePlayback.setState({ duration: e.currentTarget.duration, ready: true, time: 0 })}
+        onLoadedMetadata={(e) => {
+          const st = useStore.getState();
+          const resume = st.settings.rememberPosition ? st.positions[videoId] ?? 0 : 0;
+          usePlayback.setState({ duration: e.currentTarget.duration, ready: true, time: resume });
+          e.currentTarget.currentTime = resume;
+          ctl.setRate(st.settings.defaultRate);
+          ctl.applyVolume();
+        }}
         onPlay={() => usePlayback.setState({ playing: true })}
         onPause={(e) => usePlayback.setState({ playing: false, time: e.currentTarget.currentTime })}
         onSeeked={(e) => { if (!isPendingSeek()) usePlayback.setState({ time: e.currentTarget.currentTime }); }}
